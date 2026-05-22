@@ -4,3 +4,12 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+anyhow = "1.0.102"
+aws-config = { version = "1", features = ["behavior-version-latest", "credentials-login"] }
+aws-sdk-iam = "1"
+aws-sdk-sts = "1"
+muda = "0.19.2"
+tao = "0.35.2"
+thiserror = "2.0.17"
+tokio = { version = "1.52.3", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tray-icon = "0.24.0"
