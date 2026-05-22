@@ -29,6 +29,11 @@ impl App {
     }
 
     pub fn send_command(&self, cmd: UiCommand) {
+        if let Err(err) = self.worker_cmd_tx.try_send(cmd.clone()) {
+            eprintln!("failed to send UI command to worker: {err}");
+            return;
+        }
+
         if matches!(cmd, UiCommand::PauseMonitoring) {
             if let Ok(mut state) = self.inner.lock() {
                 state.paused = true;
@@ -43,14 +48,10 @@ impl App {
             }
         }
 
-        if let UiCommand::SelectProfile { profile_name } = &cmd {
+        if let UiCommand::SelectProfile { profile_name } = cmd {
             if let Ok(mut state) = self.inner.lock() {
-                state.profile_name = Some(profile_name.clone());
+                state.profile_name = Some(profile_name);
             }
-        }
-
-        if let Err(err) = self.worker_cmd_tx.try_send(cmd) {
-            eprintln!("failed to send UI command to worker: {err}");
         }
     }
 

@@ -121,7 +121,10 @@ pub fn run(app: App, mut worker_evt_rx: mpsc::Receiver<WorkerEvent>) -> Result<(
                     .build()
                 {
                     Ok(icon) => tray_icon = Some(icon),
-                    Err(err) => eprintln!("failed to create tray icon: {err}"),
+                    Err(err) => {
+                        eprintln!("failed to create tray icon: {err}");
+                        *control_flow = ControlFlow::Exit;
+                    }
                 }
                 items.sync(&app);
             }

@@ -50,7 +50,7 @@ pub async fn run(
 }
 
 async fn handle_command(
-    app: &App,
+    _app: &App,
     state: &Arc<Mutex<WorkerState>>,
     evt_tx: &mpsc::Sender<WorkerEvent>,
     cmd: UiCommand,
@@ -59,13 +59,15 @@ async fn handle_command(
         UiCommand::SignIn => sign_in(state, evt_tx, "default").await,
         UiCommand::SignOut => sign_out(state, evt_tx).await,
         UiCommand::RefreshNow => poll_deployments(state, evt_tx).await,
-        UiCommand::PauseMonitoring | UiCommand::ResumeMonitoring => {
-            let status = if app.is_paused() {
-                AppStatus::Paused
-            } else {
-                AppStatus::Monitoring
-            };
-            let _ = evt_tx.send(WorkerEvent::StatusChanged(status)).await;
+        UiCommand::PauseMonitoring => {
+            let _ = evt_tx
+                .send(WorkerEvent::StatusChanged(AppStatus::Paused))
+                .await;
+        }
+        UiCommand::ResumeMonitoring => {
+            let _ = evt_tx
+                .send(WorkerEvent::StatusChanged(AppStatus::Monitoring))
+                .await;
         }
         UiCommand::SelectProfile { profile_name } => {
             sign_in(state, evt_tx, &profile_name).await;
@@ -163,7 +165,13 @@ async fn poll_deployments(state: &Arc<Mutex<WorkerState>>, evt_tx: &mpsc::Sender
             cluster_arn: format!("arn:aws:ecs:{region}:{account_id}:cluster/demo"),
             service_arn: format!("arn:aws:ecs:{region}:{account_id}:service/demo/api"),
         },
-        deployment_id: format!("demo-{}", time::Instant::now().elapsed().as_secs()),
+        deployment_id: format!(
+            "demo-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs()
+        ),
         status: DeploymentStatus::Completed,
         reason: Some("ECS polling not implemented yet — identity verified via STS.".into()),
         observed_at: std::time::SystemTime::now(),

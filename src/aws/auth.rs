@@ -1,4 +1,5 @@
 use aws_config::BehaviorVersion;
+use aws_sdk_iam::Client as IamClient;
 use aws_sdk_sts::Client as StsClient;
 use thiserror::Error;
 
@@ -67,9 +68,22 @@ pub async fn load_session(profile_name: impl Into<String>) -> Result<AwsSession,
         .map(|r| r.as_ref().to_string())
         .unwrap_or_else(|| "us-east-1".into());
 
+    let iam = IamClient::new(&config);
+    let account_alias = iam
+        .list_account_aliases()
+        .send()
+        .await
+        .ok()
+        .and_then(|output| {
+            output
+                .account_aliases()
+                .first()
+                .map(|alias| alias.to_string())
+        });
+
     let summary = AccountSummary {
         account_id,
-        account_alias: identity.user_id().map(str::to_string),
+        account_alias,
         role_name,
         region,
         profile_name: effective_profile,
@@ -98,7 +112,7 @@ fn parse_role_name_from_arn(arn: &str) -> Option<String> {
         return role.split('/').next().map(str::to_string);
     }
     if let Some(role) = segment.strip_prefix("role/") {
-        return Some(role.to_string());
+        return Some(role.split('/').last().unwrap_or(role).to_string());
     }
     None
 }
@@ -144,6 +158,12 @@ mod tests {
     #[test]
     fn parses_iam_role_arn() {
         let arn = "arn:aws:iam::123456789012:role/MyRole";
+        assert_eq!(parse_role_name_from_arn(arn).as_deref(), Some("MyRole"));
+    }
+
+    #[test]
+    fn parses_iam_service_role_arn() {
+        let arn = "arn:aws:iam::123456789012:role/service-role/MyRole";
         assert_eq!(parse_role_name_from_arn(arn).as_deref(), Some("MyRole"));
     }
 }
